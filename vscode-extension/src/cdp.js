@@ -127,11 +127,13 @@ class Browser {
       await this.page.connect();
       this.pageId = t.id;
     }
-    if (!(await this.page.eval('!!(window.__aidiff && window.__aidiff.v === 3)'))) await this.page.eval(PAGE_SRC);
+    if (!(await this.page.eval('!!(window.__aidiff && window.__aidiff.v === 4)'))) await this.page.eval(PAGE_SRC);
     return this.page;
   }
 
   cancel() {
+    // Stop the wait loop inside the AI tab too, then drop the connection.
+    if (this.page && this.page.open) this.page.call('Runtime.evaluate', { expression: 'window.__aidiff&&(window.__aidiff.aborted=true)' }).catch(() => {});
     if (this.page) this.page.close();
     this.page = null;
   }

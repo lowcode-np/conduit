@@ -1,6 +1,9 @@
 // Injected into the AI chat tab (extension: chrome.scripting, VS Code: CDP). Finds the chat box, submits, waits for the reply.
 (() => {
-  if (window.__aidiff && window.__aidiff.v === 3) return;
+  const V = 4;
+  if (window.__aidiff && window.__aidiff.v === V) return;
+  // An older copy can stay in a long-lived tab after an update: stop its wait loop and replace it.
+  if (window.__aidiff) window.__aidiff.aborted = true;
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // Per-site hints come from sites.js (injected first). Generic detection is the fallback; user selectors always win.
@@ -124,7 +127,7 @@
   }
 
   const A = (window.__aidiff = {
-    v: 3,
+    v: V,
     // Untrusted typing (used by the Edge extension; the VS Code version uses CDP Input.insertText instead).
     async insert(text) {
       if (!inp) return false;
@@ -179,6 +182,7 @@
       }
     },
     prepare(o) {
+      A.aborted = false;
       inp = findInput(o || {});
       if (!inp) return { ok: false, err: 'chat input not found. Open a chat page, or set the Chat box selector in Settings.' };
       inp.focus();
@@ -234,13 +238,21 @@
       const bre = new RegExp('@@BEGIN\\s*' + id + '(?!\\d)', 'g');
       const ere = new RegExp('@@END\\s*' + id + '(?!\\d)', 'g');
       const t0 = Date.now();
+      const run = (A.run = (A.run || 0) + 1); // a newer send ends this loop
       let last = -1,
         changed = Date.now();
+      // Reply ended without @@END: return what follows @@BEGIN instead of failing.
+      const finish = (why) => {
+        const f = fmtText();
+        const fb = lastMatch(bre, f);
+        const fe = lastMatch(ere, f);
+        if (fb && fe && fe.index > fb.index) return { ok: true, text: fixDouble(f.slice(fb.index + fb[0].length, fe.index)) };
+        if (fb) return { ok: true, partial: true, text: fixDouble(f.slice(fb.index + fb[0].length)).replace(/^\s*\)\.?/, '').replace(/\s+$/, '') };
+        return { ok: false, err: why, tail: rawText().slice(-600) };
+      };
       for (;;) {
         await sleep(1000);
-        if (A.aborted) return { ok: false, err: 'cancelled' };
-        // timeoutMs <= 0 means no hard limit: keep waiting until the reply finishes or the user presses Stop.
-        if (timeoutMs > 0 && Date.now() - t0 > timeoutMs) return { ok: false, err: 'timeout waiting for reply' };
+        if (A.aborted || A.run !== run) return { ok: false, err: 'cancelled' };
         const raw = rawText();
         if (raw.length !== last) {
           last = raw.length;
@@ -256,8 +268,10 @@
           const fe = lastMatch(ere, f);
           if (fb && fe && fe.index > fb.index) return { ok: true, text: fixDouble(f.slice(fb.index + fb[0].length, fe.index)) };
         }
-        // Only give up on the marker while the site is not generating: a long code block can pause for a while.
-        if (!busy && quiet >= fallbackMs) return { ok: false, err: 'no @@END marker in reply', tail: raw.slice(-600) };
+        // Never cut a reply that is still streaming: limits only count once the site is idle and the text has stopped changing.
+        const idle = !busy && quiet >= Math.max(quietMs, 10000);
+        if (idle && timeoutMs > 0 && Date.now() - t0 > timeoutMs) return finish('timeout waiting for reply');
+        if (!busy && quiet >= fallbackMs) return finish('no @@END marker in reply');
       }
     },
   });

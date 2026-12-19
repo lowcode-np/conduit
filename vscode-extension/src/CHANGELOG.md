@@ -1,4 +1,9 @@
 # Changelog
+## 3.6.4
+- Fixed "timeout waiting for reply" on long replies: an outdated helper left in an already-open AI tab is now replaced on the next send.
+- The reply timeout never cuts a reply that is still streaming; it only counts once the site is idle.
+- A reply that ends without the `@@END` marker is returned from `@@BEGIN` onward instead of failing.
+- Stop now also ends the wait loop inside the AI tab; a new send always replaces any older wait.
 ## 3.6.3
 - Compact project map: the tree now comes with one line per file listing its top-level functions/classes (JS/TS, Python, C#/Java/Kotlin, Go, Rust, PHP, Ruby) inside a ~5k character budget, so the AI understands a big project without reading every file.
 - Automatic fallback to the external browser window when the integrated browser fails to open.

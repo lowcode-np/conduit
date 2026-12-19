@@ -2,7 +2,7 @@
   "name": "conduit-agent",
   "displayName": "Conduit Agent",
   "description": "Free & open-source coding agent for any web AI (Gemini Enterprise, M365 Copilot, ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen and 25+ more). No API key.",
-  "version": "3.6.3",
+  "version": "3.6.4",
   "publisher": "lowcode-np",
   "license": "MIT",
   "engines": {
@@ -174,7 +174,7 @@
         "conduit.replyTimeoutSec": {
           "type": "number",
           "default": 0,
-          "description": "Seconds to wait for each AI reply. 0 = no limit (Stop still cancels)."
+          "description": "Max seconds to wait for an AI reply once the site has gone idle. A reply that is still streaming is never cut. 0 = no limit (Stop still cancels)."
         },
         "conduit.maxResultChars": {
           "type": "number",

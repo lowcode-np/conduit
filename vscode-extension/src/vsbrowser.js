@@ -201,7 +201,7 @@ class VsBrowser extends Browser {
   async attach(hostRe) {
     const p = await this.conn();
     if (!hostRe.test(await p.eval('location.href'))) throw new Error('Open your AI site in the AI Chat tab and sign in.');
-    if (!(await p.eval('!!(window.__aidiff && window.__aidiff.v === 3)'))) await p.eval(PAGE_SRC);
+    if (!(await p.eval('!!(window.__aidiff && window.__aidiff.v === 4)'))) await p.eval(PAGE_SRC);
     return p;
   }
 
