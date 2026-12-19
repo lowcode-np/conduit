@@ -1,4 +1,6 @@
 # Changelog
+## 3.6.1
+- Fixed: the CDP proxy is requested from the integrated-browser page session with the documented `extension.js-debug.requestCDPProxy` command (fixes "Unknown request: requestCDPProxy" / "No debugger available").
 ## 3.6.0
 - The AI page now opens in **VS Code's integrated browser** (AI Chat tab, VS Code 1.112+): sign in there once.
 - Tab is named after the AI provider (Gemini Enterprise, ChatGPT, …).
