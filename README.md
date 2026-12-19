@@ -50,4 +50,4 @@ Conduit has no server. It does not collect, store, sell or share your data. See 
 
 MIT - see [LICENSE](LICENSE).
 
-© Lowcode - https://t.me/lowcode
+© Lowcode - https://t.me/xDpero
