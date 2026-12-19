@@ -1,6 +1,6 @@
 {
-  "name": "conduit",
-  "displayName": "Conduit",
+  "name": "conduit-agent",
+  "displayName": "Conduit Agent",
   "description": "Free & open-source coding agent for any web AI (Gemini Enterprise, M365 Copilot, ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen and 25+ more). No API key.",
   "version": "3.4.0",
   "publisher": "lowcode-np",
