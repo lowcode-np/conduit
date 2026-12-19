@@ -239,22 +239,25 @@
       for (;;) {
         await sleep(1000);
         if (A.aborted) return { ok: false, err: 'cancelled' };
-        if (Date.now() - t0 > timeoutMs) return { ok: false, err: 'timeout waiting for reply' };
+        // timeoutMs <= 0 means no hard limit: keep waiting until the reply finishes or the user presses Stop.
+        if (timeoutMs > 0 && Date.now() - t0 > timeoutMs) return { ok: false, err: 'timeout waiting for reply' };
         const raw = rawText();
         if (raw.length !== last) {
           last = raw.length;
           changed = Date.now();
         }
         const quiet = Date.now() - changed;
+        const busy = A.busy();
         const b = lastMatch(bre, raw);
         const e = lastMatch(ere, raw);
-        if (b && e && e.index > b.index && quiet >= quietMs && (quiet >= 15000 || !A.busy())) {
+        if (b && e && e.index > b.index && quiet >= quietMs && (quiet >= 15000 || !busy)) {
           const f = fmtText();
           const fb = lastMatch(bre, f);
           const fe = lastMatch(ere, f);
           if (fb && fe && fe.index > fb.index) return { ok: true, text: fixDouble(f.slice(fb.index + fb[0].length, fe.index)) };
         }
-        if (quiet >= fallbackMs) return { ok: false, err: 'no @@END marker in reply', tail: raw.slice(-600) };
+        // Only give up on the marker while the site is not generating: a long code block can pause for a while.
+        if (!busy && quiet >= fallbackMs) return { ok: false, err: 'no @@END marker in reply', tail: raw.slice(-600) };
       }
     },
   });

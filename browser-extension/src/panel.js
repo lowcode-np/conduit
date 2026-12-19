@@ -96,7 +96,32 @@ let appliedLog = [];
 let folderAction = null;
 let tabState = { tab: null, access: false };
 
-const S = { mode: 'ask', agentMode: 'build', maxSteps: 25, timeout: 300, inputSel: '', sendSel: '', task: '' };
+const S = { mode: 'ask', agentMode: 'build', maxSteps: 25, timeout: 0, inputSel: '', sendSel: '', task: '' };
+
+// Compact project map: one line per file with its top-level declarations, inside a small budget.
+const SYM_EXT = /\.(m?[jt]sx?|cjs|py|cs|java|kt|go|rs|php|rb)$/i;
+async function projectSymbols(fsx, budget = 5000, maxFiles = 200) {
+  const lines = [];
+  let size = 0;
+  let n = 0;
+  await fsx.walk(async (p, h) => {
+    if (size > budget || n >= maxFiles) return;
+    if (!SYM_EXT.test(p)) return;
+    try {
+      const f = await h.getFile();
+      if (f.size > 400000) return;
+      const t = await f.text();
+      if (t.includes('\u0000')) return;
+      const sy = C.symbolsFor(p, t);
+      if (!sy.length) return;
+      n++;
+      const line = `${p}: ${sy.slice(0, 20).join(', ')}`;
+      lines.push(line);
+      size += line.length;
+    } catch {}
+  });
+  return lines.length ? `\nKEY SYMBOLS (top-level declarations - read a file for the full source):\n${lines.join('\n')}` : '';
+}
 
 // ---------- feed ----------
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -628,7 +653,7 @@ async function runAgent() {
   render();
   try {
     log(task, false, 'user');
-    const projInfo = fsx ? `\n\nPROJECT: ${fsx.h.name}\nTREE:\n${(await fsx.tree()).join('\n')}` : '\n\nPROJECT: (none attached)';
+    const projInfo = fsx ? `\n\nPROJECT: ${fsx.h.name}\nTREE:\n${(await fsx.tree()).join('\n')}${await projectSymbols(fsx)}` : '\n\nPROJECT: (none attached)';
     const attached = await mentionContext(task);
     let msg = isPlan
       ? PROTOCOL_PLAN + `${projInfo}${attached}\n\nUSER QUESTION / PLANNING REQUEST:\n${task}\n\nExplore files if needed, or reply directly with @@ANSWER.`
@@ -884,7 +909,8 @@ function mentionPath(p) {
 // ---------- init ----------
 async function save() {
   S.maxSteps = +$('maxSteps').value || 25;
-  S.timeout = +$('timeout').value || 300;
+  const tv = +$('timeout').value;
+  S.timeout = isNaN(tv) ? 0 : Math.max(0, tv);
   S.inputSel = $('inputSel').value.trim();
   S.sendSel = $('sendSel').value.trim();
   S.task = $('task').value;

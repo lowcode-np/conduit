@@ -2,7 +2,7 @@ const vscode = require('vscode');
 const cp = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const { parse, applyBlock, parseReply } = require('./core');
+const { parse, applyBlock, parseReply, symbolsFor } = require('./core');
 const { Browser } = require('./cdp');
 const { VsBrowser } = require('./vsbrowser');
 
@@ -456,7 +456,18 @@ function findEdge() {
 }
 
 async function launchBrowser() {
-  if (embedded()) return chat.open(false);
+  if (embedded()) {
+    try {
+      return await chat.open(false);
+    } catch (e) {
+      forceExternal = true;
+      try {
+        chat.close();
+      } catch {}
+      log(false, `Integrated browser failed (${e.message}) - using the external browser window instead.`);
+      push();
+    }
+  }
   if (await ext.alive()) return;
   const exe = findEdge();
   if (!exe) throw new Error('Edge/Chrome not found. Set conduit.browserPath.');
@@ -484,7 +495,9 @@ async function launchBrowser() {
 }
 
 // Where the AI page lives: VS Code's integrated browser (1.112+) unless conduit.browserView = "window".
-const embedded = () => cfg().get('browserView') !== 'window' && VsBrowser.supported();
+// forceExternal is set when the integrated browser fails, so the external window keeps the agent usable.
+let forceExternal = false;
+const embedded = () => !forceExternal && cfg().get('browserView') !== 'window' && VsBrowser.supported();
 
 // External window mode only: move the window off-screen / back (a minimized window stops painting).
 const OFF = { left: -12000, top: -12000, width: 1280, height: 900 };
@@ -529,7 +542,18 @@ async function refreshBrowser() {
 
 // Open a URL in the controlled browser (new tab if it is already running).
 async function openInBrowser(url) {
-  if (embedded()) return chat.navigate(url);
+  if (embedded()) {
+    try {
+      return await chat.navigate(url);
+    } catch (e) {
+      forceExternal = true;
+      try {
+        chat.close();
+      } catch {}
+      log(false, `Integrated browser failed (${e.message}) - using the external browser window instead.`);
+      push();
+    }
+  }
   if (!(await ext.alive())) return launchBrowser();
   await ext.newTab(url);
 }
@@ -556,12 +580,35 @@ async function ask(body) {
 }
 
 // ---------- the agent ----------
+const SYM_EXT = /\.(m?[jt]sx?|cjs|py|cs|java|kt|go|rs|php|rb)$/i;
+// Compact project map: one line per file with its top-level declarations, inside a small budget.
+async function projectSymbols(budget = 5000, maxFiles = 200) {
+  const lines = [];
+  let size = 0;
+  let n = 0;
+  for (const f of await listFiles()) {
+    if (size > budget || n >= maxFiles) break;
+    if (!SYM_EXT.test(f)) continue;
+    try {
+      const u = safe(f);
+      if ((await vscode.workspace.fs.stat(u)).size > 400000) continue;
+      const sy = symbolsFor(f, await readText(u));
+      if (!sy.length) continue;
+      n++;
+      const line = `${f}: ${sy.slice(0, 20).join(', ')}`;
+      lines.push(line);
+      size += line.length;
+    } catch {}
+  }
+  return lines.length ? `\nKEY SYMBOLS (top-level declarations - read a file for the full source):\n${lines.join('\n')}\n` : '';
+}
+
 async function projectInfo(task) {
   if (!root()) return `PROJECT: (no folder open)\n\nTASK:\n${task}\n`;
   const out = [];
   await tree(root(), 3, '', out);
   const ed = vscode.window.activeTextEditor;
-  let s = `PROJECT: ${vscode.workspace.name}\nTREE:\n${out.join('\n')}\n`;
+  let s = `PROJECT: ${vscode.workspace.name}\nTREE:\n${out.join('\n')}\n${await projectSymbols()}`;
   const att = await mentionContext(task);
   if (att) s += att;
   s += `\nTASK:\n${task}\n`;

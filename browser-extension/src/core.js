@@ -98,5 +98,29 @@ function parseReply(body) {
   return { edits, acts, notes, done, answer };
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { parse, applyBlock, parseReply };
-else (typeof window !== 'undefined' ? window : globalThis).AiCore = { parse, applyBlock, parseReply };
+// Top-level declarations per language, for a compact project map (best effort, no parser).
+const SYM_RULES = [
+  [/\.(m?[jt]sx?|cjs)$/i, /^[ \t]*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*)|^[ \t]*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=/gm],
+  [/\.py$/i, /^[ \t]*(?:async\s+)?(?:def|class)\s+(\w+)/gm],
+  [/\.(cs|java|kt)$/i, /^[ \t]*(?:(?:public|private|protected|internal|static|final|abstract|sealed|partial|async|override|virtual|readonly)\s+)*(?:class|interface|enum|record|struct)\s+(\w+)|^[ \t]*(?:(?:public|private|protected|internal|static|async|override|virtual|final|abstract)\s+)+[\w<>\[\],.?]+[ \t]+(\w+)\s*\(/gm],
+  [/\.go$/i, /^func\s+(?:\([^)]*\)\s*)?(\w+)|^type\s+(\w+)/gm],
+  [/\.rs$/i, /^[ \t]*(?:pub\s+)?(?:async\s+)?(?:fn|struct|enum|trait)\s+(\w+)/gm],
+  [/\.php$/i, /^[ \t]*(?:(?:public|private|protected|static)\s+)*function\s+(\w+)|^[ \t]*(?:abstract\s+|final\s+)?class\s+(\w+)/gm],
+  [/\.rb$/i, /^[ \t]*(?:def|class|module)\s+([\w:]+)/gm],
+];
+function symbolsFor(name, text) {
+  const rule = SYM_RULES.find(([re]) => re.test(name));
+  if (!rule) return [];
+  const re = rule[1];
+  re.lastIndex = 0;
+  const out = [];
+  let m;
+  while ((m = re.exec(text)) && out.length < 30) {
+    const v = (m[1] || m[2] || '').trim();
+    if (v && !out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+if (typeof module !== 'undefined' && module.exports) module.exports = { parse, applyBlock, parseReply, symbolsFor };
+else (typeof window !== 'undefined' ? window : globalThis).AiCore = { parse, applyBlock, parseReply, symbolsFor };

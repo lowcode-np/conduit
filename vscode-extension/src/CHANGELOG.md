@@ -1,4 +1,10 @@
 # Changelog
+## 3.6.3
+- Compact project map: the tree now comes with one line per file listing its top-level functions/classes (JS/TS, Python, C#/Java/Kotlin, Go, Rust, PHP, Ruby) inside a ~5k character budget, so the AI understands a big project without reading every file.
+- Automatic fallback to the external browser window when the integrated browser fails to open.
+## 3.6.2
+- No reply timeout by default (`conduit.replyTimeoutSec` = 0): long code replies keep going until they finish; Stop still cancels.
+- The "no @@END marker" fallback no longer fires while the AI site is still generating.
 ## 3.6.1
 - Fixed: the CDP proxy is requested from the integrated-browser page session with the documented `extension.js-debug.requestCDPProxy` command (fixes "Unknown request: requestCDPProxy" / "No debugger available").
 ## 3.6.0
