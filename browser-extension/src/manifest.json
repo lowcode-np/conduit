@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Conduit",
   "version": "1.4.0",
-  "description": "Free & open-source coding agent for any AI chat (ChatGPT, Claude, Gemini, Copilot, DeepSeek, Grok, Qwen and 25+ more) on your local project folder. No API key.",
+  "description": "Free & open-source coding agent for 30+ web AI chats. Reads and edits your local project folder. No API key.",
   "permissions": [
     "scripting",
     "tabs",

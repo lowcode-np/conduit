@@ -466,6 +466,39 @@ async function launchBrowser() {
   if (!(await browser.alive())) throw new Error('Browser did not start with remote debugging.');
 }
 
+// Hide or restore the AI browser window (Windows only). The browser keeps running while hidden.
+function browserWindow(show) {
+  if (process.platform !== 'win32') {
+    vscode.window.setStatusBarMessage('Conduit: window control is Windows-only', 3000);
+    return;
+  }
+  const code = show ? 9 : 0; // SW_RESTORE : SW_HIDE
+  const ps = `
+$ErrorActionPreference = 'SilentlyContinue'
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class OCWin {
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+}
+"@
+$hit = [IntPtr]::Zero
+foreach ($p in Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'") {
+  if ($p.CommandLine -like '*browser-profile*') {
+    $gp = Get-Process -Id $p.ProcessId
+    if ($gp.MainWindowHandle -ne 0) { $hit = $gp.MainWindowHandle; break }
+  }
+}
+if ($hit -eq [IntPtr]::Zero) { exit 1 }
+[OCWin]::ShowWindow($hit, ${code}) | Out-Null
+${show ? '[OCWin]::SetForegroundWindow($hit) | Out-Null' : ''}
+exit 0`;
+  const c = cp.spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, stdio: 'ignore' });
+  c.on('exit', (code2) => vscode.window.setStatusBarMessage(code2 === 0 ? (show ? 'Conduit: AI browser shown' : 'Conduit: AI browser hidden') : 'Conduit: AI browser window not found', 2500));
+  c.on('error', () => {});
+}
+
 async function refreshBrowser() {
   browserUp = await browser.alive();
   browserOk = browserUp && !!(await browser.target(hostRe()));
@@ -782,7 +815,7 @@ function html(n, task) {
     <div class="sheet-head"><span class="sheet-title">Settings</span><span></span><button class="icon-btn" id="settingsClose" title="Close">${ICON.x}</button></div>
     <div class="settings-body">
       <div class="group-label">Browser</div>
-      <div class="btn-row"><button id="openBrowser2" class="ghost sm">Open AI browser</button><button id="test" class="ghost sm">Test connection</button><button id="openSettings" class="ghost sm">All settings…</button></div>
+      <div class="btn-row"><button id="openBrowser2" class="ghost sm">Open AI browser</button><button id="hideBrowser" class="ghost sm">Hide window</button><button id="showBrowser" class="ghost sm">Show window</button><button id="test" class="ghost sm">Test connection</button><button id="openSettings" class="ghost sm">All settings…</button></div>
       <div class="group-label">Manual mode <span class="muted">(no browser automation)</span></div>
       <div class="btn-row"><button id="copy" class="ghost sm">Copy prompt (active file)</button><button id="watch" class="ghost sm">Clipboard watch: off</button></div>
       <textarea id="paste" placeholder="…or paste the AI's edit blocks here"></textarea>
@@ -809,7 +842,7 @@ function html(n, task) {
   </div>
   <div class="context-bar">
     <div class="ctx-left">
-      <button class="chip" id="folderChip" title="Workspace">${ICON.folder}<span id="folder">workspace</span>${ICON.caret}</button>
+      <button class="chip" id="folderChip" title="Workspace folder">${ICON.folder}<span id="folder">workspace</span></button>
       <button class="chip" id="tabpill" title="AI site"><span class="dot"></span><span id="tabinfo">…</span></button>
     </div>
     <div class="ctx-right"><span class="status"><span class="pulse"></span><span id="st">Ready</span></span><button id="supportPill" class="plan-pill heart" title="Support Conduit">♥ support</button></div>
@@ -833,6 +866,8 @@ class View {
         case 'start': return runAgent(m.v);
         case 'stop': return stopAgent();
         case 'open': return launchBrowser().then(refreshBrowser, (e) => log(false, e.message));
+        case 'hideBrowser': return browserWindow(false);
+        case 'showBrowser': return browserWindow(true);
         case 'test': return testBridge();
         case 'mode': return cfg().update('mode', m.v, vscode.ConfigurationTarget.Global).then(push);
         case 'agentMode': return ctx.workspaceState.update('agentMode', m.v === 'plan' ? 'plan' : 'build').then(push);
@@ -846,7 +881,6 @@ class View {
         case 'watch': return watchClip(!clipTimer);
         case 'parse': return ingest(m.v);
         case 'files': return listFiles().then((l) => v.webview.postMessage({ t: 'files', v: l }));
-        case 'openFolder': return vscode.commands.executeCommand('workbench.action.files.openFolder');
         case 'openSettings': return vscode.commands.executeCommand('workbench.action.openSettings', 'conduit');
         case 'site':
           await cfg().update('aiUrl', m.v, vscode.ConfigurationTarget.Global);
@@ -889,6 +923,8 @@ function activate(c) {
     }),
     vscode.commands.registerCommand('conduit.stopAgent', stopAgent),
     vscode.commands.registerCommand('conduit.openBrowser', () => launchBrowser().then(refreshBrowser, (e) => vscode.window.showErrorMessage(e.message))),
+    vscode.commands.registerCommand('conduit.hideBrowserWindow', () => browserWindow(false)),
+    vscode.commands.registerCommand('conduit.showBrowserWindow', () => browserWindow(true)),
     vscode.commands.registerCommand('conduit.copyPrompt', (u, us) => copyPrompt(u, us)),
     vscode.commands.registerCommand('conduit.applyClipboard', async () => {
       if (await ingest(await vscode.env.clipboard.readText())) applyIds([...pending.keys()]);

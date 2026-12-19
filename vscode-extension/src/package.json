@@ -2,7 +2,7 @@
   "name": "conduit-agent",
   "displayName": "Conduit Agent",
   "description": "Free & open-source coding agent for any web AI (Gemini Enterprise, M365 Copilot, ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen and 25+ more). No API key.",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "publisher": "lowcode-np",
   "license": "MIT",
   "engines": {
@@ -54,6 +54,14 @@
       {
         "command": "conduit.openBrowser",
         "title": "Conduit: Open AI Browser"
+      },
+      {
+        "command": "conduit.hideBrowserWindow",
+        "title": "Conduit: Hide AI Browser Window"
+      },
+      {
+        "command": "conduit.showBrowserWindow",
+        "title": "Conduit: Show AI Browser Window"
       },
       {
         "command": "conduit.copyPrompt",

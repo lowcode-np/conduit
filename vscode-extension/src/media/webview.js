@@ -305,14 +305,12 @@ $('approvalBtn').onclick = (e) => {
     { label: 'Auto', sub: 'apply immediately', on: st.mode === 'auto', fn: () => send('mode', 'auto') },
   ]);
 };
-$('folderChip').onclick = (e) => {
-  e.stopPropagation();
-  openMenu($('folderChip'), [{ head: st.workspace || 'No folder' }, { label: 'Open folder…', fn: () => send('openFolder') }]);
-};
 $('tabpill').onclick = (e) => {
   e.stopPropagation();
   const items = [
     { label: st.browserUp ? 'Show AI browser' : 'Open AI browser', sub: '/browser', fn: () => send('open') },
+    { label: 'Hide AI browser window', fn: () => send('hideBrowser') },
+    { label: 'Show AI browser window', fn: () => send('showBrowser') },
     { label: 'Test connection', sub: '/test', fn: () => send('test') },
     '-',
   ];
@@ -335,7 +333,7 @@ $('toggleSettings').onclick = () => ($('supportSheet').classList.remove('open'),
 $('settingsClose').onclick = () => $('settingsDrawer').classList.remove('open');
 $('all').onclick = () => send('all');
 $('reject').onclick = () => send('discard');
-for (const k of ['copy', 'watch', 'openSettings', 'test']) $(k).onclick = () => send(k);
+for (const k of ['copy', 'watch', 'openSettings', 'test', 'hideBrowser', 'showBrowser']) $(k).onclick = () => send(k);
 $('openBrowser2').onclick = () => send('open');
 $('parse').onclick = () => send('parse', $('paste').value);
 function renderSupport(amount) {

@@ -1,4 +1,8 @@
 # Changelog
+## 3.5.0
+- Works with the folder opened in VS Code - no separate folder picker.
+- Hide / show the AI browser window (panel buttons or command palette, Windows). The browser keeps running hidden.
+- Publisher `lowcode-np`, display name Conduit Agent.
 ## 3.4.0
 - Free & open source (MIT): no usage limits, no license key.
 - ♥ Support sheet: PromptPay Thai QR (generated), Gumroad, Ko-fi.
