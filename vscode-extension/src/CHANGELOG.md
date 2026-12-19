@@ -1,4 +1,10 @@
 # Changelog
+## 3.6.0
+- The AI page now opens in **VS Code's integrated browser** (AI Chat tab, VS Code 1.112+): sign in there once.
+- Tab is named after the AI provider (Gemini Enterprise, ChatGPT, …).
+- Hide (`Ctrl+Alt+C`, globe button or `AI` status-bar item) sends the tab behind your code; the page keeps running so the agent keeps working. Show brings it back. *Close* really closes it.
+- Older VS Code, or `conduit.browserView` = `window`: external Edge/Chrome window as before (hide moves it off-screen).
+- Multi-root workspaces: works in the folder chosen on the folder chip (else the active editor's folder).
 ## 3.5.0
 - Works with the folder opened in VS Code - no separate folder picker.
 - Hide / show the AI browser window (panel buttons or command palette, Windows). The browser keeps running hidden.

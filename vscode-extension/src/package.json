@@ -2,7 +2,7 @@
   "name": "conduit-agent",
   "displayName": "Conduit Agent",
   "description": "Free & open-source coding agent for any web AI (Gemini Enterprise, M365 Copilot, ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen and 25+ more). No API key.",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "publisher": "lowcode-np",
   "license": "MIT",
   "engines": {
@@ -52,16 +52,32 @@
         "title": "Conduit: Toggle Ask / Auto Mode"
       },
       {
+        "command": "conduit.toggleChat",
+        "title": "Conduit: Show / Hide AI Chat"
+      },
+      {
+        "command": "conduit.showChat",
+        "title": "Conduit: Show AI Chat"
+      },
+      {
+        "command": "conduit.hideChat",
+        "title": "Conduit: Hide AI Chat (keeps running)"
+      },
+      {
+        "command": "conduit.closeChat",
+        "title": "Conduit: Close AI Chat"
+      },
+      {
         "command": "conduit.openBrowser",
         "title": "Conduit: Open AI Browser"
       },
       {
         "command": "conduit.hideBrowserWindow",
-        "title": "Conduit: Hide AI Browser Window"
+        "title": "Conduit: Hide External Browser Window"
       },
       {
         "command": "conduit.showBrowserWindow",
-        "title": "Conduit: Show AI Browser Window"
+        "title": "Conduit: Show External Browser Window"
       },
       {
         "command": "conduit.copyPrompt",
@@ -84,6 +100,10 @@
       {
         "command": "conduit.toggleMode",
         "key": "ctrl+alt+m"
+      },
+      {
+        "command": "conduit.toggleChat",
+        "key": "ctrl+alt+c"
       }
     ],
     "menus": {
@@ -107,6 +127,19 @@
           "type": "string",
           "default": "",
           "description": "AI chat URL opened in the Conduit browser (pick from the site chip in the Conduit panel). Empty = Gemini Enterprise home."
+        },
+        "conduit.browserView": {
+          "type": "string",
+          "enum": [
+            "vscode",
+            "window"
+          ],
+          "enumDescriptions": [
+            "VS Code integrated browser (AI Chat tab, VS Code 1.112+)",
+            "External Edge/Chrome window (older VS Code)"
+          ],
+          "default": "vscode",
+          "description": "Where the AI chat page runs. Older VS Code falls back to the external window automatically."
         },
         "conduit.mode": {
           "type": "string",
@@ -199,6 +232,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://t.me/lowcode"
+    "url": "https://github.com/lowcode-np/conduit"
   }
 }

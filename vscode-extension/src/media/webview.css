@@ -70,6 +70,7 @@ button.danger { color: var(--err); }
 button.sm { padding: 3px 8px; font-size: 11px; }
 button.icon-btn { background: transparent; border-color: transparent; color: var(--muted); padding: 5px; border-radius: 7px; }
 button.icon-btn:hover:not(:disabled) { background: var(--elem); color: var(--text); }
+button.icon-btn.on { color: var(--primary); background: var(--elem); }
 input[type=text], input[type=number] {
   font: 12px var(--mono);
   color: var(--text);

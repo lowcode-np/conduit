@@ -4,9 +4,21 @@ const fs = require('fs');
 const path = require('path');
 const { parse, applyBlock, parseReply } = require('./core');
 const { Browser } = require('./cdp');
+const { VsBrowser } = require('./vsbrowser');
 
 const cfg = () => vscode.workspace.getConfiguration('conduit');
-const root = () => (vscode.workspace.workspaceFolders || [])[0]?.uri;
+// Project root = the folder open in VS Code. Multi-root: the folder picked on the folder chip,
+// else the active editor's folder, else the first one. Pinned while a task runs.
+let pinnedRoot;
+const root = () => {
+  if (pinnedRoot) return pinnedRoot;
+  const ws = vscode.workspace.workspaceFolders || [];
+  const picked = ctx && ctx.workspaceState.get('rootFolder');
+  const p = picked && ws.find((f) => f.uri.toString() === picked);
+  const ed = vscode.window.activeTextEditor;
+  const a = ed && vscode.workspace.getWorkspaceFolder(ed.document.uri);
+  return (p || a || ws[0])?.uri;
+};
 const rel = (u) => vscode.workspace.asRelativePath(u, false);
 const lf = (s) => s.replace(/\r\n/g, '\n');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -92,7 +104,9 @@ new lines
 
 SEARCH must match existing code exactly and be unique in the file. Never use line numbers or "...". New file: empty SEARCH. Delete: empty REPLACE. Never output whole files.`;
 
-let ctx, view, status, browser, statTimer, clipTimer;
+let ctx, view, status, chatItem, chat, ext, statTimer, clipTimer;
+// Active browser: VS Code integrated browser (default) or the external Edge/Chrome window.
+const B = () => (embedded() ? chat : ext);
 let last = '';
 const pending = new Map();
 const store = new Map();
@@ -125,7 +139,8 @@ function push() {
       browserUp,
       site: siteName(),
       sites: SITES.map(({ g, name, url }) => ({ g, name, url })),
-      workspace: root() ? vscode.workspace.name : '',
+      workspace: root() ? path.basename(root().fsPath) : '',
+      chat: !!(embedded() && chat && chat.visible),
       status: curStatus,
       watch: !!clipTimer,
     });
@@ -441,7 +456,8 @@ function findEdge() {
 }
 
 async function launchBrowser() {
-  if (await browser.alive()) return;
+  if (embedded()) return chat.open(false);
+  if (await ext.alive()) return;
   const exe = findEdge();
   if (!exe) throw new Error('Edge/Chrome not found. Set conduit.browserPath.');
   const dir = path.join(ctx.globalStorageUri.fsPath, 'browser-profile');
@@ -456,76 +472,76 @@ async function launchBrowser() {
       '--disable-background-timer-throttling',
       '--disable-renderer-backgrounding',
       '--disable-backgrounding-occluded-windows',
+      '--disable-features=CalculateNativeWinOcclusion',
       aiUrl(),
     ],
     { detached: true, stdio: 'ignore' }
   );
   c.on('error', () => {});
   c.unref();
-  for (let i = 0; i < 40 && !(await browser.alive()); i++) await sleep(500);
-  if (!(await browser.alive())) throw new Error('Browser did not start with remote debugging.');
+  for (let i = 0; i < 40 && !(await ext.alive()); i++) await sleep(500);
+  if (!(await ext.alive())) throw new Error('Browser did not start with remote debugging.');
 }
 
-// Hide or restore the AI browser window (Windows only). The browser keeps running while hidden.
-function browserWindow(show) {
-  if (process.platform !== 'win32') {
-    vscode.window.setStatusBarMessage('Conduit: window control is Windows-only', 3000);
-    return;
-  }
-  const code = show ? 9 : 0; // SW_RESTORE : SW_HIDE
-  const ps = `
-$ErrorActionPreference = 'SilentlyContinue'
-Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class OCWin {
-  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-}
-"@
-$hit = [IntPtr]::Zero
-foreach ($p in Get-CimInstance Win32_Process -Filter "Name='msedge.exe' OR Name='chrome.exe'") {
-  if ($p.CommandLine -like '*browser-profile*') {
-    $gp = Get-Process -Id $p.ProcessId
-    if ($gp.MainWindowHandle -ne 0) { $hit = $gp.MainWindowHandle; break }
+// Where the AI page lives: VS Code's integrated browser (1.112+) unless conduit.browserView = "window".
+const embedded = () => cfg().get('browserView') !== 'window' && VsBrowser.supported();
+
+// External window mode only: move the window off-screen / back (a minimized window stops painting).
+const OFF = { left: -12000, top: -12000, width: 1280, height: 900 };
+async function browserWindow(show, quiet) {
+  try {
+    if (!(await ext.alive())) {
+      if (!show) return;
+      await launchBrowser();
+    }
+    const tabs = await ext.tabs();
+    const t = tabs.find((x) => hostRe().test(x.url)) || tabs[0];
+    if (!t) throw new Error('no browser tab');
+    await ext.setWindow(t.id, show ? { left: 60, top: 40, width: 1280, height: 880 } : OFF, show);
+    if (!quiet) vscode.window.setStatusBarMessage(show ? 'Conduit: AI browser window shown' : 'Conduit: AI browser window hidden', 2500);
+  } catch (e) {
+    if (!quiet) vscode.window.setStatusBarMessage('Conduit: ' + e.message, 3000);
   }
 }
-if ($hit -eq [IntPtr]::Zero) { exit 1 }
-[OCWin]::ShowWindow($hit, ${code}) | Out-Null
-${show ? '[OCWin]::SetForegroundWindow($hit) | Out-Null' : ''}
-exit 0`;
-  const c = cp.spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ps], { windowsHide: true, stdio: 'ignore' });
-  c.on('exit', (code2) => vscode.window.setStatusBarMessage(code2 === 0 ? (show ? 'Conduit: AI browser shown' : 'Conduit: AI browser hidden') : 'Conduit: AI browser window not found', 2500));
-  c.on('error', () => {});
+
+async function showAI(focus = true) {
+  if (embedded()) await chat.show(focus);
+  else await browserWindow(true);
+  refreshBrowser();
+}
+async function hideAI() {
+  if (embedded()) await chat.hide();
+  else await browserWindow(false);
+  refreshBrowser();
+}
+async function toggleAI() {
+  if (embedded()) await chat.toggle();
+  else await browserWindow(true);
+  refreshBrowser();
 }
 
 async function refreshBrowser() {
-  browserUp = await browser.alive();
-  browserOk = browserUp && !!(await browser.target(hostRe()));
+  browserUp = await B().alive();
+  browserOk = browserUp && !!(await B().target(hostRe()));
   browserState = !browserUp ? 'closed' : browserOk ? 'ready' : 'sign in';
   push();
 }
 
 // Open a URL in the controlled browser (new tab if it is already running).
 async function openInBrowser(url) {
-  if (!(await browser.alive())) {
-    await launchBrowser();
-    return;
-  }
-  const exe = findEdge();
-  if (!exe) return;
-  const c = cp.spawn(exe, [`--user-data-dir=${path.join(ctx.globalStorageUri.fsPath, 'browser-profile')}`, url], { detached: true, stdio: 'ignore' });
-  c.on('error', () => {});
-  c.unref();
+  if (embedded()) return chat.navigate(url);
+  if (!(await ext.alive())) return launchBrowser();
+  await ext.newTab(url);
 }
 
 async function ensureGemini() {
   await launchBrowser();
   for (let i = 0; i < 10; i++) {
-    if (await browser.target(hostRe())) return;
+    if (await B().target(hostRe())) return;
     await sleep(1000);
   }
-  throw new Error(`${siteName()} tab not found. Sign in to ${siteName()} in the Conduit browser window, then press Send again.`);
+  if (embedded()) await chat.reveal();
+  throw new Error(`${siteName()} not ready. Sign in to ${siteName()} in the ${embedded() ? 'AI Chat tab (then hide it with Ctrl+Alt+C)' : 'Conduit browser window'}, then press Send again.`);
 }
 
 async function ask(body) {
@@ -533,7 +549,7 @@ async function ask(body) {
   const max = cfg().get('maxMessageChars');
   if (body.length > max) body = body.slice(0, max) + '\n...[message truncated]';
   const text = `${body}\n\n[Message id ${id}] Finish your code block with the line @@END ${id} (and start it with @@BEGIN ${id}).`;
-  return browser.send({ id, text, timeoutMs: cfg().get('replyTimeoutSec') * 1000 }, hostRe(), {
+  return B().send({ id, text, timeoutMs: cfg().get('replyTimeoutSec') * 1000 }, hostRe(), {
     inputSel: cfg().get('inputSelector'),
     sendSel: cfg().get('sendSelector'),
   });
@@ -589,6 +605,7 @@ async function runAgent(task) {
   view && view.webview.postMessage({ t: 'clearTask' });
   running = true;
   cancelled = false;
+  pinnedRoot = root();
   push();
   try {
     alog(task, false, 'user');
@@ -648,7 +665,8 @@ async function runAgent(task) {
   } finally {
     running = false;
     cancelled = false;
-    browser.cancel();
+    pinnedRoot = undefined;
+    B().cancel();
     setStatus('idle');
     refreshBrowser();
   }
@@ -657,7 +675,7 @@ async function runAgent(task) {
 function stopAgent() {
   if (!running) return;
   cancelled = true;
-  browser.cancel();
+  B().cancel();
   pending.clear();
   push();
 }
@@ -671,7 +689,7 @@ async function testBridge() {
   } catch (e) {
     log(false, 'Bridge test failed: ' + e.message);
   } finally {
-    browser.cancel();
+    B().cancel();
     setStatus('idle');
   }
 }
@@ -770,7 +788,7 @@ function html(n, task) {
   <div class="brand"><span class="brand-title" style="color:var(--primary)">&gt;_</span><span class="brand-title">conduit</span></div>
   <div class="header-right">
     <button id="newChat" class="icon-btn" title="New session (/new)">${ICON.plus}</button>
-    <button id="browserBtn" class="icon-btn" title="Open AI browser (/browser)">${ICON.globe}</button>
+    <button id="browserBtn" class="icon-btn" title="Show / hide AI chat in VS Code (Ctrl+Alt+C)">${ICON.globe}</button>
     <button id="revert" class="icon-btn" title="Revert last applied batch (/revert)">${ICON.undo}</button>
     <button id="toggleSettings" class="icon-btn" title="Settings">${ICON.gear}</button>
   </div>
@@ -780,7 +798,7 @@ function html(n, task) {
     <section class="welcome">
       <div class="logo-mark">&gt;_</div>
       <h1>What should we build?</h1>
-      <p>Conduit drives your web AI (Gemini Enterprise, ChatGPT, Claude…)<br>in its own browser window and edits this workspace.</p>
+      <p>Conduit drives your web AI (Gemini Enterprise, ChatGPT, Claude…)<br>right here in VS Code and edits this workspace.</p>
       <div class="suggest">
         <button data-q="Explain how this project is structured and what each main file does.">Explain this project</button>
         <button data-q="Review the code for bugs and risky logic, then fix the most important ones.">Find &amp; fix bugs</button>
@@ -815,7 +833,7 @@ function html(n, task) {
     <div class="sheet-head"><span class="sheet-title">Settings</span><span></span><button class="icon-btn" id="settingsClose" title="Close">${ICON.x}</button></div>
     <div class="settings-body">
       <div class="group-label">Browser</div>
-      <div class="btn-row"><button id="openBrowser2" class="ghost sm">Open AI browser</button><button id="hideBrowser" class="ghost sm">Hide window</button><button id="showBrowser" class="ghost sm">Show window</button><button id="test" class="ghost sm">Test connection</button><button id="openSettings" class="ghost sm">All settings…</button></div>
+      <div class="btn-row"><button id="openBrowser2" class="ghost sm">Show AI chat</button><button id="hideBrowser" class="ghost sm">Hide (keeps running)</button><button id="closeBrowser" class="ghost sm">Close</button><button id="test" class="ghost sm">Test connection</button><button id="openSettings" class="ghost sm">All settings…</button></div>
       <div class="group-label">Manual mode <span class="muted">(no browser automation)</span></div>
       <div class="btn-row"><button id="copy" class="ghost sm">Copy prompt (active file)</button><button id="watch" class="ghost sm">Clipboard watch: off</button></div>
       <textarea id="paste" placeholder="…or paste the AI's edit blocks here"></textarea>
@@ -853,6 +871,15 @@ function html(n, task) {
 </body></html>`;
 }
 
+async function pickFolder() {
+  const ws = vscode.workspace.workspaceFolders || [];
+  if (!ws.length) return vscode.commands.executeCommand('workbench.action.files.openFolder');
+  if (ws.length === 1) return vscode.commands.executeCommand('revealInExplorer', ws[0].uri);
+  const f = await vscode.window.showWorkspaceFolderPick({ placeHolder: 'Folder Conduit works in' });
+  if (f) await ctx.workspaceState.update('rootFolder', f.uri.toString());
+  push();
+}
+
 class View {
   resolveWebviewView(v) {
     view = v;
@@ -865,9 +892,12 @@ class View {
         case 'task': return ctx.workspaceState.update('task', m.v);
         case 'start': return runAgent(m.v);
         case 'stop': return stopAgent();
-        case 'open': return launchBrowser().then(refreshBrowser, (e) => log(false, e.message));
-        case 'hideBrowser': return browserWindow(false);
-        case 'showBrowser': return browserWindow(true);
+        case 'open':
+        case 'showBrowser': return showAI().catch((e) => log(false, e.message));
+        case 'chatToggle': return toggleAI().catch((e) => log(false, e.message));
+        case 'hideBrowser': return hideAI();
+        case 'closeBrowser': return embedded() ? (chat.close(), refreshBrowser()) : undefined;
+        case 'folder': return pickFolder();
         case 'test': return testBridge();
         case 'mode': return cfg().update('mode', m.v, vscode.ConfigurationTarget.Global).then(push);
         case 'agentMode': return ctx.workspaceState.update('agentMode', m.v === 'plan' ? 'plan' : 'build').then(push);
@@ -904,16 +934,26 @@ class View {
 
 function activate(c) {
   ctx = c;
-  browser = new Browser(cfg().get('debugPort'));
   status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
   status.text = '$(terminal) Conduit';
   status.command = 'conduit.view.focus';
   status.show();
+  chatItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 0);
+  chatItem.text = '$(comment-discussion) AI';
+  chatItem.tooltip = 'Show / hide AI chat (Ctrl+Alt+C)';
+  chatItem.command = 'conduit.toggleChat';
+  chatItem.show();
+  ext = new Browser(cfg().get('debugPort'));
+  chat = new VsBrowser({ url: aiUrl, name: siteName, onChange: () => refreshBrowser() });
   statTimer = setInterval(refreshBrowser, 4000);
   refreshBrowser();
   ctx.subscriptions.push(
     status,
-    { dispose: () => (clearInterval(statTimer), clearInterval(clipTimer), browser.cancel()) },
+    chatItem,
+    chat,
+    { dispose: () => (clearInterval(statTimer), clearInterval(clipTimer), ext.cancel()) },
+    vscode.window.onDidChangeActiveTextEditor(() => (vscode.workspace.workspaceFolders || []).length > 1 && !running && push()),
+    vscode.workspace.onDidChangeWorkspaceFolders(push),
     vscode.workspace.registerTextDocumentContentProvider('aidiff', { provideTextDocumentContent: (u) => store.get(u.query) || '' }),
     vscode.window.registerWebviewViewProvider('conduit.view', new View(), { webviewOptions: { retainContextWhenHidden: true } }),
     vscode.commands.registerCommand('conduit.startAgent', async () => {
@@ -922,7 +962,11 @@ function activate(c) {
       if (t) (await ctx.workspaceState.update('task', t), runAgent(t));
     }),
     vscode.commands.registerCommand('conduit.stopAgent', stopAgent),
-    vscode.commands.registerCommand('conduit.openBrowser', () => launchBrowser().then(refreshBrowser, (e) => vscode.window.showErrorMessage(e.message))),
+    vscode.commands.registerCommand('conduit.openBrowser', () => showAI().catch((e) => vscode.window.showErrorMessage(e.message))),
+    vscode.commands.registerCommand('conduit.toggleChat', () => toggleAI().catch((e) => vscode.window.showErrorMessage(e.message))),
+    vscode.commands.registerCommand('conduit.showChat', () => showAI().catch((e) => vscode.window.showErrorMessage(e.message))),
+    vscode.commands.registerCommand('conduit.hideChat', hideAI),
+    vscode.commands.registerCommand('conduit.closeChat', () => (chat.close(), refreshBrowser())),
     vscode.commands.registerCommand('conduit.hideBrowserWindow', () => browserWindow(false)),
     vscode.commands.registerCommand('conduit.showBrowserWindow', () => browserWindow(true)),
     vscode.commands.registerCommand('conduit.copyPrompt', (u, us) => copyPrompt(u, us)),

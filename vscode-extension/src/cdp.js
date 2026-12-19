@@ -30,31 +30,47 @@ class Page {
     this.id = 0;
     this.pending = new Map();
     this.open = false;
+    this.sid = undefined; // flat child session id (integrated-browser transport)
   }
   connect() {
     return new Promise((res, rej) => {
       this.ws = new WebSocket(this.url, { perMessageDeflate: false });
       this.ws.on('open', () => ((this.open = true), res()));
       this.ws.on('error', rej);
-      this.ws.on('close', () => {
-        this.open = false;
-        for (const [, p] of this.pending) p.rej(new Error('browser connection closed'));
-        this.pending.clear();
-      });
-      this.ws.on('message', (m) => {
-        const j = JSON.parse(m);
-        const p = this.pending.get(j.id);
-        if (!p) return;
-        this.pending.delete(j.id);
-        j.error ? p.rej(new Error(j.error.message)) : p.res(j.result);
-      });
+      this.ws.on('close', () => this._closed());
+      this.ws.on('message', (m) => this._msg(JSON.parse(m)));
     });
   }
-  call(method, params) {
+  _send(o) {
+    this.ws.send(JSON.stringify(o));
+  }
+  _msg(j) {
+    if (j.method) return this.onEvent && this.onEvent(j.method, j.params || {});
+    const p = this.pending.get(j.id);
+    if (!p) return;
+    this.pending.delete(j.id);
+    j.error ? p.rej(new Error(j.error.message)) : p.res(j.result);
+  }
+  _closed() {
+    if (!this.open && !this.pending.size) return;
+    this.open = false;
+    if (this.onClose) this.onClose();
+    for (const [, p] of this.pending) p.rej(new Error('browser connection closed'));
+    this.pending.clear();
+  }
+  call(method, params, sessionId = this.sid) {
     return new Promise((res, rej) => {
+      if (!this.open) return rej(new Error('browser connection closed'));
       const id = ++this.id;
       this.pending.set(id, { res, rej });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      const o = { id, method, params: params || {} };
+      if (sessionId) o.sessionId = sessionId;
+      try {
+        this._send(o);
+      } catch (e) {
+        this.pending.delete(id);
+        rej(e);
+      }
     });
   }
   async eval(expr) {
@@ -120,6 +136,40 @@ class Browser {
     this.page = null;
   }
 
+  async tabs() {
+    try {
+      const t = await getJson(this.port, '/json/list', 1500);
+      return t.filter((x) => x.type === 'page' && !/^(devtools|chrome-extension|extension):/.test(x.url));
+    } catch {
+      return [];
+    }
+  }
+
+  // One-shot call on the browser-level target (window + tab management).
+  async browserCall(fn) {
+    const v = await getJson(this.port, '/json/version', 1500);
+    const b = new Page(v.webSocketDebuggerUrl);
+    await b.connect();
+    try {
+      return await fn(b);
+    } finally {
+      b.close();
+    }
+  }
+
+  setWindow(targetId, bounds, focus) {
+    return this.browserCall(async (b) => {
+      const { windowId } = await b.call('Browser.getWindowForTarget', { targetId });
+      await b.call('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
+      await b.call('Browser.setWindowBounds', { windowId, bounds });
+      if (focus) await b.call('Target.activateTarget', { targetId }).catch(() => {});
+    });
+  }
+
+  newTab(url) {
+    return this.browserCall((b) => b.call('Target.createTarget', { url }));
+  }
+
   // job: {id, text, timeoutMs}; o: {inputSel, sendSel, quietMs, fallbackMs}
   async send(job, hostRe, o) {
     const p = await this.attach(hostRe);
@@ -143,4 +193,4 @@ class Browser {
   }
 }
 
-module.exports = { Browser, getJson };
+module.exports = { Browser, Page, getJson, PAGE_SRC };
