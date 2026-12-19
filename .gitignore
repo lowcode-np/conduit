@@ -1,0 +1,12 @@
+# build output
+browser-extension/dist/
+vscode-extension/dist/
+*.zip
+*.vsix
+
+# dependencies
+node_modules/
+
+# OS junk
+.DS_Store
+Thumbs.db

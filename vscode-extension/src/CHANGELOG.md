@@ -1,0 +1,17 @@
+# Changelog
+## 3.4.0
+- Free & open source (MIT): no usage limits, no license key.
+- ♥ Support sheet: PromptPay Thai QR (generated), Gumroad, Ko-fi.
+## 3.3.0
+- 30 AI sites in a grouped picker (Popular / Work / Multi-model / Asia / Local), shared sites.js with the browser extension.
+## 3.2.0
+- New OpenCode-style UI: composer with Build/Plan + Ask/Auto, context chips, slash commands, @file mentions.
+- Plan mode (read-only, @@ANSWER replies).
+- Works with any web AI: site picker + custom URL.
+- More robust send: waits for the send button, detects generation; fixes messages stuck in the chat box.
+- Free/Pro licensing (same key as the browser extension).
+## 3.1.0
+- Renamed to Conduit, new icon.
+## 3.0.x
+- Autonomous agent loop through the Gemini Enterprise web UI (Edge/Chrome via DevTools Protocol).
+- Ask/Auto modes, diff preview, revert, check-command feedback loop.

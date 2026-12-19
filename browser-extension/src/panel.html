@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conduit</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+
+<header class="header">
+  <div class="brand">
+    <img src="icons/icon32.png" width="18" height="18" alt="">
+    <span class="brand-title">conduit</span>
+  </div>
+  <div class="header-right">
+    <button id="newChat" class="icon-btn" title="New session (/new)">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button id="explorerBtn" class="icon-btn" title="Files (/files)">
+      <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+    </button>
+    <button id="revert" class="icon-btn" title="Revert last applied batch (/revert)">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <button id="toggleSettings" class="icon-btn" title="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+    </button>
+  </div>
+</header>
+
+<div class="stage">
+  <main class="feed" id="feed">
+    <section class="welcome">
+      <div class="logo-mark">&gt;_</div>
+      <h1>What should we build?</h1>
+      <p>Pick a project folder, open an AI chat in this window<br>(ChatGPT, Claude, Gemini, Copilot, DeepSeek…), then ask.</p>
+      <div class="suggest">
+        <button data-q="Explain how this project is structured and what each main file does.">Explain this project</button>
+        <button data-q="Review the code for bugs and risky logic, then fix the most important ones.">Find &amp; fix bugs</button>
+        <button data-q="Add ">Add a feature…</button>
+      </div>
+    </section>
+
+    <div id="log"></div>
+
+    <section class="edits-panel">
+      <div class="edits-header">
+        <span><span class="tag warn">review</span> Pending edits</span>
+        <div class="edits-actions">
+          <button id="reject" class="ghost">Reject</button>
+          <button id="all" class="primary">Apply all</button>
+        </div>
+      </div>
+      <div id="list"></div>
+      <div id="fails"></div>
+    </section>
+  </main>
+
+  <!-- File explorer overlay -->
+  <section class="sheet" id="explorer">
+    <div class="sheet-head">
+      <span class="sheet-title">Files</span>
+      <input type="text" id="fileFilter" placeholder="Filter…" autocomplete="off">
+      <button class="icon-btn" id="explorerClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="tree" id="tree"></div>
+    <div class="preview" id="preview">
+      <div class="preview-head">
+        <b id="previewPath"></b>
+        <span>
+          <button class="ghost sm" id="previewMention">@ Mention</button>
+          <button class="icon-btn" id="previewClose" title="Close preview"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </span>
+      </div>
+      <pre class="code" id="previewCode"></pre>
+    </div>
+  </section>
+
+  <!-- Support overlay -->
+  <section class="sheet" id="supportSheet">
+    <div class="sheet-head">
+      <span class="sheet-title">Support</span>
+      <span></span>
+      <button class="icon-btn" id="supportClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="settings-body support-body">
+      <div class="support-hero">
+        <div class="heart-mark">♥</div>
+        <h2>Conduit is free &amp; open source</h2>
+        <p class="muted">If it saves you time, a coffee keeps the 30 AI-site adapters working.</p>
+      </div>
+      <div class="pp-box" id="ppBox">
+        <div class="pp-head"><span class="tag pp">PromptPay</span> Thai QR · scan with any bank app</div>
+        <div class="qr" id="ppQr"></div>
+        <div class="pp-name" id="ppName"></div>
+        <div class="amounts" id="ppAmounts">
+          <button class="ghost sm on" data-a="0">Any</button>
+          <button class="ghost sm" data-a="50">฿50</button>
+          <button class="ghost sm" data-a="100">฿100</button>
+          <button class="ghost sm" data-a="200">฿200</button>
+          <button class="ghost sm" data-a="500">฿500</button>
+        </div>
+      </div>
+      <div class="support-links">
+        <button id="gumroadBtn" class="primary">Card / international (Gumroad)</button>
+        <button id="kofiBtn" class="ghost">Ko-fi</button>
+        <button id="contactBtn" class="ghost">Team setup &amp; custom work</button>
+      </div>
+      <div id="supportEmpty" class="muted small center">Support links are not set yet — edit <code>support.js</code>.</div>
+      <div class="foot muted small">MIT License · © Lowcode · t.me/lowcode</div>
+    </div>
+  </section>
+
+  <!-- Settings overlay -->
+  <section class="sheet" id="settingsDrawer">
+    <div class="sheet-head">
+      <span class="sheet-title">Settings</span>
+      <span></span>
+      <button class="icon-btn" id="settingsClose" title="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="settings-body">
+      <div class="group-label">Agent</div>
+      <div class="settings-grid">
+        <div class="field"><label for="maxSteps">Max steps</label><input type="number" id="maxSteps" value="25"></div>
+        <div class="field"><label for="timeout">Reply timeout (sec)</label><input type="number" id="timeout" value="300"></div>
+      </div>
+      <div class="group-label">Site overrides <span class="muted">(only if auto-detect fails)</span></div>
+      <div class="field"><label for="inputSel">Chat box CSS selector</label><input type="text" id="inputSel" placeholder="auto"></div>
+      <div class="field"><label for="sendSel">Send button CSS selector</label><input type="text" id="sendSel" placeholder="auto"></div>
+
+      <div class="foot muted small">© Lowcode · t.me/lowcode</div>
+    </div>
+  </section>
+</div>
+
+<footer class="composer-wrap">
+  <div class="popup" id="mention"></div>
+  <div class="composer">
+    <textarea id="task" rows="1" placeholder="Ask anything… / for commands, @ for files"></textarea>
+    <div class="composer-bar">
+      <div class="bar-left">
+        <button id="plusBtn" class="bar-btn icon" title="Mention a file (@)">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+        <button id="agentBtn" class="bar-btn" title="Agent mode">
+          <b id="agentLabel">Build</b>
+          <svg class="caret" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <button id="approvalBtn" class="bar-btn" title="Edit approval">
+          <b id="approvalLabel">Ask</b><span id="approvalSub">review</span>
+          <svg class="caret" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+      </div>
+      <button id="send" class="send-btn" title="Send (Enter)" aria-label="Send">
+        <svg class="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="context-bar">
+    <div class="ctx-left">
+      <button class="chip" id="folderChip" title="Project folder">
+        <svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span id="folder">Select folder</span>
+        <svg class="caret" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <button class="chip" id="tabpill" title="Connected AI tab">
+        <span class="dot"></span>
+        <span id="tabinfo">Checking…</span>
+      </button>
+    </div>
+    <div class="ctx-right">
+      <span class="status"><span class="pulse"></span><span id="st">Ready</span></span>
+      <button id="supportPill" class="plan-pill heart" title="Support Conduit">♥ support</button>
+    </div>
+  </div>
+  <div class="menu" id="menu"></div>
+</footer>
+
+<script src="sites.js"></script>
+<script src="core.js"></script>
+<script src="fsx.js"></script>
+<script src="qrcode.js"></script>
+<script src="support.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

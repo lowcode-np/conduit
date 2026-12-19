@@ -1,0 +1,196 @@
+{
+  "name": "conduit",
+  "displayName": "Conduit",
+  "description": "Free & open-source coding agent for any web AI (Gemini Enterprise, M365 Copilot, ChatGPT, Claude, Gemini, DeepSeek, Grok, Qwen and 25+ more). No API key.",
+  "version": "3.4.0",
+  "publisher": "lowcode",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "conduit",
+          "title": "Conduit",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "conduit": [
+        {
+          "type": "webview",
+          "id": "conduit.view",
+          "name": "Agent"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "conduit.startAgent",
+        "title": "Conduit: Start Agent"
+      },
+      {
+        "command": "conduit.stopAgent",
+        "title": "Conduit: Stop Agent"
+      },
+      {
+        "command": "conduit.toggleMode",
+        "title": "Conduit: Toggle Ask / Auto Mode"
+      },
+      {
+        "command": "conduit.openBrowser",
+        "title": "Conduit: Open AI Browser"
+      },
+      {
+        "command": "conduit.copyPrompt",
+        "title": "Conduit: Copy Prompt (manual mode)"
+      },
+      {
+        "command": "conduit.applyClipboard",
+        "title": "Conduit: Apply Edits from Clipboard"
+      },
+      {
+        "command": "conduit.revert",
+        "title": "Conduit: Revert Last Batch"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "conduit.startAgent",
+        "key": "ctrl+alt+g"
+      },
+      {
+        "command": "conduit.toggleMode",
+        "key": "ctrl+alt+m"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "conduit.copyPrompt",
+          "group": "7_modification"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "conduit.copyPrompt",
+          "group": "7_modification"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Conduit",
+      "properties": {
+        "conduit.aiUrl": {
+          "type": "string",
+          "default": "",
+          "description": "AI chat URL opened in the Conduit browser (pick from the site chip in the Conduit panel). Empty = Gemini Enterprise home."
+        },
+        "conduit.mode": {
+          "type": "string",
+          "enum": [
+            "ask",
+            "auto"
+          ],
+          "default": "ask",
+          "description": "ask = review edits before applying; auto = apply edits immediately."
+        },
+        "conduit.autoRun": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run shell commands requested by the AI without asking (dangerous). Default: always ask."
+        },
+        "conduit.geminiUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Deprecated: use conduit.aiUrl.",
+          "deprecationMessage": "Use conduit.aiUrl instead."
+        },
+        "conduit.checkCommand": {
+          "type": "string",
+          "default": "",
+          "description": "Run after edits are applied and fed back to the AI, e.g. python -m pytest -x -q"
+        },
+        "conduit.maxSteps": {
+          "type": "number",
+          "default": 25,
+          "description": "Max request/response rounds per task."
+        },
+        "conduit.replyTimeoutSec": {
+          "type": "number",
+          "default": 300,
+          "description": "Seconds to wait for each AI reply."
+        },
+        "conduit.maxResultChars": {
+          "type": "number",
+          "default": 20000,
+          "description": "Max characters of one READ/GREP result sent back."
+        },
+        "conduit.maxMessageChars": {
+          "type": "number",
+          "default": 60000,
+          "description": "Max characters of one message sent to the AI."
+        },
+        "conduit.debugPort": {
+          "type": "number",
+          "default": 9223,
+          "description": "Remote debugging port of the controlled browser (127.0.0.1 only)."
+        },
+        "conduit.browserPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to msedge.exe/chrome.exe if not auto-detected."
+        },
+        "conduit.inputSelector": {
+          "type": "string",
+          "default": "",
+          "description": "CSS selector of the chat box (only if auto-detect fails)."
+        },
+        "conduit.sendSelector": {
+          "type": "string",
+          "default": "",
+          "description": "CSS selector of the send button (only if auto-detect fails)."
+        },
+        "conduit.watchClipboard": {
+          "type": "boolean",
+          "default": false,
+          "description": "Manual mode: detect edit blocks copied to the clipboard."
+        }
+      }
+    }
+  },
+  "icon": "media/icon.png",
+  "keywords": [
+    "ai",
+    "agent",
+    "chatgpt",
+    "claude",
+    "gemini",
+    "copilot",
+    "deepseek",
+    "no api",
+    "coding agent"
+  ],
+  "galleryBanner": {
+    "color": "#0a0a0a",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://t.me/lowcode"
+  }
+}

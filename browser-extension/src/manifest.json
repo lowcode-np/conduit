@@ -1,0 +1,75 @@
+{
+  "manifest_version": 3,
+  "name": "Conduit",
+  "version": "1.4.0",
+  "description": "Free & open-source coding agent for any AI chat (ChatGPT, Claude, Gemini, Copilot, DeepSeek, Grok, Qwen and 25+ more) on your local project folder. No API key.",
+  "permissions": [
+    "scripting",
+    "tabs",
+    "storage",
+    "sidePanel"
+  ],
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://claude.ai/*",
+    "https://gemini.google.com/*",
+    "https://grok.com/*",
+    "https://chat.deepseek.com/*",
+    "https://copilot.microsoft.com/*",
+    "https://www.perplexity.ai/*",
+    "https://perplexity.ai/*",
+    "https://www.meta.ai/*",
+    "https://meta.ai/*",
+    "https://chat.mistral.ai/*",
+    "https://vertexaisearch.cloud.google.com/*",
+    "https://business.gemini.google/*",
+    "https://m365.cloud.microsoft/*",
+    "https://copilot.cloud.microsoft/*",
+    "https://www.microsoft365.com/*",
+    "https://github.com/*",
+    "https://aistudio.google.com/*",
+    "https://dashboard.cohere.com/*",
+    "https://poe.com/*",
+    "https://huggingface.co/*",
+    "https://openrouter.ai/*",
+    "https://lmarena.ai/*",
+    "https://t3.chat/*",
+    "https://duck.ai/*",
+    "https://you.com/*",
+    "https://www.phind.com/*",
+    "https://chat.qwen.ai/*",
+    "https://www.kimi.com/*",
+    "https://kimi.moonshot.cn/*",
+    "https://chat.z.ai/*",
+    "https://chat.minimax.io/*",
+    "https://agent.minimax.io/*",
+    "https://www.doubao.com/*",
+    "https://yuanbao.tencent.com/*",
+    "https://yiyan.baidu.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open Conduit",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "minimum_chrome_version": "116"
+}
